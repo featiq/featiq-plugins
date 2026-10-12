@@ -1,0 +1,1 @@
+{"name":"featiq","owner":{"name":"Fairs Place LLC"},"plugins":[{"description":"FeatIQ Context Engine: capture decisions as pinned, human-approved context cards and serve them into AI sessions.","name":"ctx-loop","source":"./ctx-loop"}]}

@@ -1,0 +1,1 @@
+{"hooks":{"SessionStart":[{"hooks":[{"command":"${CLAUDE_PLUGIN_ROOT}/bin/ctx-loop ensure","type":"command"}]},{"hooks":[{"command":"${CLAUDE_PLUGIN_ROOT}/bin/ctx-loop session register","type":"command"}]}]}}
