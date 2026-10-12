@@ -22,7 +22,11 @@ RELEASE_BASE_URL="${CTX_LOOP_RELEASE_BASE_URL:-https://github.com/catchonwu/feat
 # Per-target sha256 pins, one "<version> <target> <sha256>" entry per line.
 # Empty until the release pipeline publishes the first build; the real
 # pins land here then. A mismatch refuses to run.
-PIN_TABLE=""
+PIN_TABLE="0.1.0 x86_64-unknown-linux-gnu c1c0052bbcd0cdd55ddf9cbbfe7beb48df6d9bd69965886619fe8272bde6c4ce
+0.1.0 aarch64-unknown-linux-gnu a9c06440691149c95e769396d63de4de2a9c3a10ab4552b3306a22352d38bd10
+0.1.0 x86_64-apple-darwin bfc2dc3cfb7e8bafd13e0e9ca305bf6bd86c1fabba6652f1e6a5121604136c14
+0.1.0 aarch64-apple-darwin 0439f10dca96d2f537f513a56a169ccde6de68be6d085220d860d5d01d5cc375
+"
 
 fail() { echo "ctx-loop: error: $1" >&2; exit 1; }
 
