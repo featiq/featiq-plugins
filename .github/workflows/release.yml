@@ -127,7 +127,10 @@ jobs:
       contents: write
     steps:
       - name: Check out plugin repo
+        # Pin commit must land on main: the tag checkout is detached and `git push` would fail.
         uses: actions/checkout@v4
+        with:
+          ref: main
 
       - name: Download all binaries
         uses: actions/download-artifact@v4

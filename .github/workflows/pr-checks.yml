@@ -48,12 +48,15 @@ jobs:
 
       - name: PIN_TABLE format
         run: |
+          # Every non-empty PIN_TABLE line must be '<version> <target> <64-hex-sha256>'.
+          # An empty table is valid before the first release (pins are advisory until then).
           awk '/^PIN_TABLE="/{flag=1; sub(/^PIN_TABLE="/,"");} flag{print} /"$/{if(flag) exit}' ctx-loop/bin/ctx-loop \
           | sed 's/"$//' \
           | grep -v '^$' \
-          | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+ [a-z0-9_.-]+ [0-9a-f]{64}$' \
-            && echo "PIN_TABLE format OK" \
-            || { echo "::error::malformed PIN_TABLE line (want: '<version> <target> <64-hex-sha256>' per line)"; exit 1; }
+          | grep -Ev '^[0-9]+\.[0-9]+\.[0-9]+ [a-z0-9_.-]+ [0-9a-f]{64}$' \
+          | grep -q . \
+            && { echo "::error::malformed PIN_TABLE line (want: '<version> <target> <64-hex-sha256>' per line)"; exit 1; } \
+            || echo "PIN_TABLE format OK"
 
       - name: Pins present for current VERSION (advisory)
         run: |
