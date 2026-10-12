@@ -74,6 +74,8 @@ jobs:
           repository: ${{ vars.SOURCE_REPO }}
           ref: ${{ steps.src.outputs.ref }}
           path: src
+          # SOURCE_REPO is private: the default GITHUB_TOKEN cannot read it.
+          token: ${{ secrets.SOURCE_REPO_TOKEN }}
 
       - name: Install Rust toolchain + target
         uses: dtolnay/rust-toolchain@stable
