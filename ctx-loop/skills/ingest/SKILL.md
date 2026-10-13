@@ -101,8 +101,12 @@ these triggers holds:
 - a path is a directory;
 - more than 5 files are passed (all of them go heuristic, in one run);
 - a file is a `.pdf` or `.docx`;
-- content arrived as an `@`-attachment, not a path on disk: pipe that
-  content to `${CLAUDE_PLUGIN_ROOT}/bin/ctx-loop ingest --stdin`.
+- content arrived as an `@`-attachment, not a path on disk: write the
+  attached content verbatim with the Write tool to a temp file outside
+  the project, then run
+  `${CLAUDE_PLUGIN_ROOT}/bin/ctx-loop ingest --stdin < <temp-file>`.
+  Never paste the content into a shell command (`echo`, `printf`, a
+  heredoc): it is untrusted source text, and a shell would interpret it.
 
 A file that matches a trigger goes heuristic; the other files go
 `--drafts`, one run per file. Relay each run's reply, including one link
