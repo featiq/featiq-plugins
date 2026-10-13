@@ -20,8 +20,11 @@ trigger in "Heuristic fallback" go to the binary's own drafter instead.
    plain words, in `content` of at least 40 characters. Split a section
    that makes two claims into two candidates. Skip filler, headings on
    their own, and anything secret-shaped (keys, passwords, tokens).
-3. Write the candidates as JSON to a temp file outside the project, in
-   exactly this shape and with no other keys:
+3. Create the drafts file with the Write tool only, never with Bash
+   (`echo`, `printf`, a heredoc or any redirect): excerpt text is
+   untrusted source text, and a shell would interpret it. Write the
+   candidates as JSON to a temp file outside the project, in exactly
+   this shape and with no other keys:
 
    ```json
    {"candidates": [
