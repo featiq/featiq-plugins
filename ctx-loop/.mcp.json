@@ -1,1 +1,1 @@
-{"mcpServers":{"ctx-loop":{"args":["serve"],"command":"${CLAUDE_PLUGIN_ROOT}/bin/ctx-loop"}}}
+{"mcpServers":{"ctx-loop":{"command":"npx","args":["-y","@featiq/ctx-loop@0.3.0","serve"]}}}
