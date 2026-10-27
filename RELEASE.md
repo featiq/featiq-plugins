@@ -9,8 +9,8 @@ command to one version, kept in `VERSION`.
 1. Engine: bump `featiq/packages/cli/package.json` `.version`, run
    `node packages/cli/agent/generate.mjs` from `featiq/`, commit, merge.
 2. Engine: tag `ctx-loop-v<version>` (it must equal the package version).
-3. Engine: the tag runs `.github/workflows/ctx-loop-publish.yml`, which publishes
-   `@featiq/ctx-loop` to npm. Wait until `npm view @featiq/ctx-loop@<version> version` prints the version.
+3. Publish `@featiq/ctx-loop` locally from the founder's machine (see the engine's
+   `dod/migration/P3/README.md` §1). Wait until `npm view @featiq/ctx-loop@<version> version` prints the version.
 4. Here: `bash scripts/sync-from-engine.sh <engine-root>`. It refuses a stale engine render, replaces
    `ctx-loop/` and `plugins/ctx-loop/`, and writes `VERSION`.
 5. Update the version in the README install commands to match `VERSION`.

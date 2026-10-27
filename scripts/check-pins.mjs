@@ -24,10 +24,13 @@ const text = (path) => {
 const version = (text("VERSION") ?? "").trim();
 if (!/^\d+\.\d+\.\d+$/.test(version)) fail(`VERSION is not a semver: "${version}"`);
 
-const pinPattern = /@featiq\/ctx-loop@(\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?)/g;
+const pinPattern = /@featiq\/ctx-loop@([^\s"'`),]*)/g;
+const docPlaceholders = new Set(["<version>", "<v>"]);
 let pins = 0;
 for (const path of tracked) {
+  if (path === "scripts/check-pins.mjs") continue;
   for (const match of (text(path) ?? "").matchAll(pinPattern)) {
+    if (docPlaceholders.has(match[1])) continue;
     pins += 1;
     if (match[1] !== version) fail(`${path}: pin @featiq/ctx-loop@${match[1]} != VERSION ${version}`);
   }
@@ -53,18 +56,21 @@ for (const path of [".claude-plugin/marketplace.json", ".agents/plugins/marketpl
   for (const v of versions) if (v !== undefined && v !== version) fail(`${path}: version ${v} != VERSION ${version}`);
 }
 
-const commandPrefix = "npx -y @featiq/ctx-loop@";
+const exactPackage = `@featiq/ctx-loop@${version}`;
+const hookPrefix = `npx -y ${exactPackage} `;
 for (const dir of ["ctx-loop", "plugins/ctx-loop"]) {
   const mcp = jsonVersion(`${dir}/.mcp.json`);
   for (const [name, server] of Object.entries(mcp?.mcpServers ?? {})) {
-    const command = [server.command, ...(server.args ?? [])].join(" ");
-    if (!command.startsWith(commandPrefix)) fail(`${dir}/.mcp.json: server ${name} command "${command}" must start with "${commandPrefix}"`);
+    const args = server.args ?? [];
+    if (server.command !== "npx" || args[0] !== "-y" || args[1] !== exactPackage) {
+      fail(`${dir}/.mcp.json: server ${name} must run npx -y ${exactPackage}, got "${[server.command, ...args].join(" ")}"`);
+    }
   }
   const hooks = jsonVersion(`${dir}/hooks/hooks.json`);
   const commands = Object.values(hooks?.hooks ?? {}).flat().flatMap((entry) => entry.hooks ?? []).map((h) => h.command);
   if (commands.length === 0) fail(`${dir}/hooks/hooks.json: no hook commands`);
   for (const command of commands) {
-    if (!String(command).startsWith(commandPrefix)) fail(`${dir}/hooks/hooks.json: hook "${command}" must start with "${commandPrefix}"`);
+    if (!String(command).startsWith(hookPrefix)) fail(`${dir}/hooks/hooks.json: hook "${command}" must start with "${hookPrefix}"`);
   }
 }
 
@@ -82,7 +88,8 @@ if (process.env.FEATIQ_CHECK_NPM === "1" && /^\d+\.\d+\.\d+$/.test(version)) {
       encoding: "utf8",
       stdio: ["ignore", "pipe", "pipe"],
     }).trim();
-    if (published !== version) fail(`npm reports "${published}" for @featiq/ctx-loop@${version}`);
+    if (published === "") fail(`@featiq/ctx-loop@${version} is not published yet on npm (publish it, then rerun)`);
+    else if (published !== version) fail(`npm reports "${published}" for @featiq/ctx-loop@${version}`);
   } catch (error) {
     const output = `${error.stdout ?? ""}${error.stderr ?? ""}`;
     fail(/E404|404/.test(output)

@@ -51,6 +51,15 @@ fs.writeFileSync(p, fs.readFileSync(p, "utf8").replace(/ctx-loop@[0-9.]+/, "ctx-
 git -C "$SCRATCH/pin" add -A
 expect_fail "$SCRATCH/pin" "pin changed to 0.0.0"
 
+copy_repo "$SCRATCH/latest"
+node -e '
+const fs = require("fs");
+const p = process.argv[1] + "/ctx-loop/.mcp.json";
+fs.writeFileSync(p, fs.readFileSync(p, "utf8").replace(/ctx-loop@[0-9.]+/, "ctx-loop@latest"));
+' "$SCRATCH/latest"
+git -C "$SCRATCH/latest" add -A
+expect_fail "$SCRATCH/latest" "pin changed to @latest"
+
 BIN=bin
 copy_repo "$SCRATCH/shim"
 mkdir -p "$SCRATCH/shim/ctx-loop/$BIN"
