@@ -1,8 +1,6 @@
-# featiq-plugins .gitignore — the public repo holds the plugin surface and
-# release artifacts only; no build outputs are committed.
-target/
+# featiq-plugins .gitignore — the repo holds the generated plugin packages and release scripts only;
+# no build outputs are committed.
 node_modules/
-.next/
 dist/
 *.log
 .DS_Store

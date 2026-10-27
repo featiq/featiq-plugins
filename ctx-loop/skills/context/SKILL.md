@@ -1,18 +1,15 @@
 ---
 name: context
-description: Pull served context cards into this session by id or search
-allowed-tools: Bash(ctx-loop *)
+description: Pull approved context cards into this session by id or search words
+allowed-tools: Bash(npx -y @featiq/ctx-loop@0.3.0 *)
 disable-model-invocation: true
 ---
 
-Turn `/ctx-loop:context` into exactly one `ctx-loop` command.
+Turn `/ctx-loop:context <arg>` into exactly one command:
 
-- Run `${CLAUDE_PLUGIN_ROOT}/bin/ctx-loop context <arg>` where `<arg>` is
-  the card id the user gave, or their search words. The binary fetches one
-  card or searches published, in-scope cards (relevance floor applied).
-- Served cards arrive as markdown (at most 5), each with its source, age,
-  expiry, warnings, and URL. A withheld card reports exactly why
-  (`UNAPPROVED`, `EXPIRED`, `SUPERSEDED`, `WRONG_SCOPE`, `QUALITY_HOLD`)
-  plus its URL; a query with no match returns "no matching context".
-- Inject what the binary returns. Never invent card content the binary
-  did not serve.
+`npx -y @featiq/ctx-loop@0.3.0 context <arg>`
+
+`<arg>` is the card id the user gave, or their search words. The reply holds at most 5 published, unexpired cards,
+each with its verbatim quotes, source, dates and a `Citation:` line; or the reason a card is withheld (`UNAPPROVED`,
+`EXPIRED`, `REPLACED`, `WRONG_SCOPE`, `QUALITY_HOLD`); or "No matching context." Use only what it returns, end answers
+with the citation line of each card used, and report an `open` card as undecided.

@@ -1,0 +1,12 @@
+{
+  "name": "featiq",
+  "interface": { "displayName": "FeatIQ" },
+  "plugins": [
+    {
+      "name": "ctx-loop",
+      "source": { "source": "local", "path": "./plugins/ctx-loop" },
+      "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" },
+      "category": "Productivity"
+    }
+  ]
+}

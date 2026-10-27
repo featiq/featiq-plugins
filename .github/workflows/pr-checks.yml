@@ -1,6 +1,3 @@
-# PR checks for the featiq-plugins repo: validate the plugin surface so a
-# broken marketplace.json, hook, or shim never ships to users.
-
 name: pr-checks
 
 on:
@@ -8,61 +5,15 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   validate:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
-      - name: Validate JSON files
-        run: |
-          for f in .claude-plugin/marketplace.json \
-                   ctx-loop/.claude-plugin/plugin.json \
-                   ctx-loop/hooks/hooks.json \
-                   ctx-loop/.mcp.json; do
-            python3 -m json.tool "$f" > /dev/null && echo "OK $f"
-          done
-
-      - name: marketplace.json sanity
-        run: |
-          python3 - <<'EOF'
-          import json
-          m = json.load(open('.claude-plugin/marketplace.json'))
-          assert m['name'] == 'featiq', 'marketplace name must be featiq'
-          names = [p['name'] for p in m['plugins']]
-          assert 'ctx-loop' in names, 'ctx-loop plugin missing from marketplace'
-          print('marketplace OK:', names)
-          EOF
-
-      - name: plugin.json / shim VERSION agree
-        run: |
-          PV=$(python3 -c "import json; print(json.load(open('ctx-loop/.claude-plugin/plugin.json'))['version'])")
-          SV=$(sed -n 's/^VERSION="\(.*\)"/\1/p' ctx-loop/bin/ctx-loop)
-          echo "plugin.json=$PV shim=$SV"
-          [ "$PV" = "$SV" ] || { echo "::error::version drift: plugin.json $PV vs shim $SV (run scripts/bump-version.sh)"; exit 1; }
-
-      - name: shellcheck the shim
-        run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq shellcheck
-          shellcheck -S warning ctx-loop/bin/ctx-loop
-
-      - name: PIN_TABLE format
-        run: |
-          # Every non-empty PIN_TABLE line must be '<version> <target> <64-hex-sha256>'.
-          # An empty table is valid before the first release (pins are advisory until then).
-          awk '/^PIN_TABLE="/{flag=1; sub(/^PIN_TABLE="/,"");} flag{print} /"$/{if(flag) exit}' ctx-loop/bin/ctx-loop \
-          | sed 's/"$//' \
-          | grep -v '^$' \
-          | grep -Ev '^[0-9]+\.[0-9]+\.[0-9]+ [a-z0-9_.-]+ [0-9a-f]{64}$' \
-          | grep -q . \
-            && { echo "::error::malformed PIN_TABLE line (want: '<version> <target> <64-hex-sha256>' per line)"; exit 1; } \
-            || echo "PIN_TABLE format OK"
-
-      - name: Pins present for current VERSION (advisory)
-        run: |
-          V=$(sed -n 's/^VERSION="\(.*\)"/\1/p' ctx-loop/bin/ctx-loop)
-          for t in x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu x86_64-apple-darwin aarch64-apple-darwin; do
-            grep -q "^$V $t [0-9a-f]\\{64\\}$" ctx-loop/bin/ctx-loop \
-              && echo "pinned: $t" \
-              || echo "::warning::no pin for v$V on $t — run the release workflow"
-          done
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: bash scripts/test-p3.sh
