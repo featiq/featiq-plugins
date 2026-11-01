@@ -32,33 +32,33 @@ hook in `/hooks`. If the MCP server does not connect, register it directly:
 codex mcp add ctx-loop -- npx -y @featiq/ctx-loop@0.3.0 serve
 ```
 
-Uninstalling the plugin leaves `~/.ctx-loop/` (config, cards) intact.
+Uninstalling the plugin leaves `~/.ctx-loop/` (config, facts) intact.
 
 ## Skills
 
 | Skill | What it does |
 |---|---|
-| `context` | Pull approved cards into the session |
+| `context` | Pull approved facts into the session |
 | `ingest` | Ingest files or directories into review candidates |
 | `ingest-session` | Draft candidates from the current session |
-| `list` | Open the card board in your browser |
+| `list` | List facts and open the review page in your browser |
 | `login` | Connect this machine to a team |
-| `propose-edit` | Propose a new version of a published card |
-| `publish` | Get a card published: review locally, or send it to the team |
+| `propose-edit` | Propose a new version of a published fact |
+| `publish` | Get a fact published: review locally, or send it to the team |
 | `review` | Open the review page to approve what is waiting |
 
 In Claude Code they are `/ctx-loop:<skill>`; in Codex, `$<skill>`.
 
-Every candidate lands in **Needs Review**. Approve on the card page in the
-browser — approval is human-only and one click. Only `published` cards are
-ever served to agents; a query with no match returns "no matching context",
-never unrelated cards.
+Every candidate lands in **Needs review**. Your agent can already use your own
+facts, marked "not checked", until you verify them on the fact page in the
+browser — verifying is human-only and one click. A query with no match returns
+"no matching context", never unrelated facts.
 
 ## Security model
 
 - Secrets fail closed per segment, before anything is stored or sent to a model.
-- Approval lives only behind the cookie-authed browser card page — no skill,
-  MCP tool, or CLI path can approve or publish.
+- Verifying lives only behind the cookie-authed browser fact page — no skill,
+  MCP tool, or CLI path can verify or publish.
 - Serve events store query hashes, never query text.
 
 ## Repo layout
