@@ -1,8 +1,11 @@
 #!/usr/bin/env node
-// Ties every @featiq/ctx-loop pin to VERSION, rejects leftovers of the retired Rust binary,
-// and (FEATIQ_CHECK_NPM=1) requires that VERSION is published on npm.
+// Ties every version and launcher pin to VERSION and keeps npm/npx out of the plugin files. Runs offline.
+// FEATIQ_CHECK_RELEASE=1 also requires the GitHub release ctx-loop-v<VERSION> on featiq/featiq-plugins:
+// its SHA256SUMS must equal every launcher's baked checksums, and every asset URL must answer 200 to an
+// unauthenticated HEAD, the same way the launcher downloads it. CTX_LOOP_DOWNLOAD_BASE overrides the
+// release URL, as it does in the launcher (used to check a local build before upload).
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -20,24 +23,7 @@ const text = (path) => {
     return null;
   }
 };
-
-const version = (text("VERSION") ?? "").trim();
-if (!/^\d+\.\d+\.\d+$/.test(version)) fail(`VERSION is not a semver: "${version}"`);
-
-const pinPattern = /@featiq\/ctx-loop@([^\s"'`),]*)/g;
-const docPlaceholders = new Set(["<version>", "<v>"]);
-let pins = 0;
-for (const path of tracked) {
-  if (path === "scripts/check-pins.mjs") continue;
-  for (const match of (text(path) ?? "").matchAll(pinPattern)) {
-    if (docPlaceholders.has(match[1])) continue;
-    pins += 1;
-    if (match[1] !== version) fail(`${path}: pin @featiq/ctx-loop@${match[1]} != VERSION ${version}`);
-  }
-}
-if (pins < 4) fail(`expected at least 4 pins (.mcp.json and hooks.json per package), found ${pins}`);
-
-const jsonVersion = (path) => {
+const json = (path) => {
   try {
     return JSON.parse(text(path));
   } catch {
@@ -45,56 +31,110 @@ const jsonVersion = (path) => {
     return null;
   }
 };
+
+const semver = /^\d+\.\d+\.\d+$/;
+const version = (text("VERSION") ?? "").trim();
+if (!semver.test(version)) fail(`VERSION is not a semver: "${version}"`);
+
 for (const path of ["ctx-loop/.claude-plugin/plugin.json", "plugins/ctx-loop/.codex-plugin/plugin.json"]) {
-  const manifest = jsonVersion(path);
+  const manifest = json(path);
   if (manifest && manifest.version !== version) fail(`${path}: version ${manifest.version} != VERSION ${version}`);
 }
 for (const path of [".claude-plugin/marketplace.json", ".agents/plugins/marketplace.json"]) {
-  const marketplace = jsonVersion(path);
+  const marketplace = json(path);
   if (!marketplace) continue;
   const versions = [marketplace.version, ...(marketplace.plugins ?? []).map((p) => p.version)];
   for (const v of versions) if (v !== undefined && v !== version) fail(`${path}: version ${v} != VERSION ${version}`);
 }
 
-const exactPackage = `@featiq/ctx-loop@${version}`;
-const hookPrefix = `npx -y ${exactPackage} `;
-for (const dir of ["ctx-loop", "plugins/ctx-loop"]) {
-  const mcp = jsonVersion(`${dir}/.mcp.json`);
-  for (const [name, server] of Object.entries(mcp?.mcpServers ?? {})) {
-    const args = server.args ?? [];
-    if (server.command !== "npx" || args[0] !== "-y" || args[1] !== exactPackage) {
-      fail(`${dir}/.mcp.json: server ${name} must run npx -y ${exactPackage}, got "${[server.command, ...args].join(" ")}"`);
-    }
+// Launchers: the two plugin copies and install.sh carry the same version and checksums.
+const targets = ["darwin-arm64", "darwin-x64", "linux-x64", "linux-arm64"];
+const releaseBase = "https://github.com/featiq/featiq-plugins/releases/download/ctx-loop-v$CTX_LOOP_VERSION";
+const launchers = ["ctx-loop/bin/ctx-loop", "plugins/ctx-loop/bin/ctx-loop", "install.sh"];
+const sums = new Map();
+for (const path of launchers) {
+  const body = text(path);
+  if (body === null) {
+    fail(`${path}: launcher missing (run scripts/sync-from-engine.sh <engine-root>)`);
+    continue;
   }
-  const hooks = jsonVersion(`${dir}/hooks/hooks.json`);
-  const commands = Object.values(hooks?.hooks ?? {}).flat().flatMap((entry) => entry.hooks ?? []).map((h) => h.command);
+  if (!tracked.includes(path)) fail(`${path}: launcher is not tracked by git`);
+  if ((statSync(join(root, path)).mode & 0o111) === 0) fail(`${path}: launcher is not executable`);
+  const pinned = body.match(/^CTX_LOOP_VERSION=(.*)$/m)?.[1];
+  if (pinned !== version) fail(`${path}: CTX_LOOP_VERSION=${pinned ?? "<missing>"} != VERSION ${version}`);
+  if (!body.includes(releaseBase)) fail(`${path}: download base is not ${releaseBase}`);
+  const own = {};
+  for (const t of targets) {
+    const value = body.match(new RegExp(`^CTX_LOOP_SHA256_${t.replace("-", "_")}=(.*)$`, "m"))?.[1];
+    if (value === undefined) fail(`${path}: no checksum for ${t}`);
+    else if (value !== "unreleased" && !/^[0-9a-f]{64}$/.test(value)) fail(`${path}: checksum for ${t} is not a SHA-256: "${value}"`);
+    own[t] = value;
+  }
+  sums.set(path, own);
+}
+const [first, ...rest] = [...sums.entries()];
+for (const [path, own] of rest) {
+  for (const t of targets) {
+    if (own[t] !== first[1][t]) fail(`${path}: checksum for ${t} differs from ${first[0]}`);
+  }
+}
+
+// MCP servers and hooks go through the launcher.
+for (const dir of ["ctx-loop", "plugins/ctx-loop"]) {
+  const mcp = json(`${dir}/.mcp.json`);
+  const servers = Object.entries(mcp?.mcpServers ?? {});
+  if (servers.length === 0) fail(`${dir}/.mcp.json: no MCP servers`);
+  for (const [name, server] of servers) {
+    const line = [server.command, ...(server.args ?? [])].join(" ");
+    if (!line.includes("bin/ctx-loop")) fail(`${dir}/.mcp.json: server ${name} must run the launcher bin/ctx-loop, got "${line}"`);
+  }
+  const hooks = json(`${dir}/hooks/hooks.json`);
+  const commands = Object.values(hooks?.hooks ?? {}).flat().flatMap((entry) => entry.hooks ?? []).map((h) => String(h.command));
   if (commands.length === 0) fail(`${dir}/hooks/hooks.json: no hook commands`);
   for (const command of commands) {
-    if (!String(command).startsWith(hookPrefix)) fail(`${dir}/hooks/hooks.json: hook "${command}" must start with "${hookPrefix}"`);
+    if (!command.includes("bin/ctx-loop")) fail(`${dir}/hooks/hooks.json: hook "${command}" must run the launcher bin/ctx-loop`);
   }
 }
 
-const retired = ["releases/download", "PIN_TABLE", "CTX_LOOP_RELEASE_BASE_URL", "0.1.1", "bin/ctx-loop"];
-for (const path of tracked) {
-  if (retired.some((needle) => path.includes(needle))) fail(`${path}: path matches retired binary reference`);
-  if (path === "scripts/check-pins.mjs") continue;
+// No npm distribution and no retired Rust binary left in what users install or read.
+const shipped = (path) =>
+  path === "install.sh" || path === "README.md" || path.startsWith("ctx-loop/") || path.startsWith("plugins/") ||
+  path.startsWith(".claude-plugin/") || path.startsWith(".agents/");
+const banned = [/\bnpx\b/, /@featiq\/ctx-loop/, /PIN_TABLE/, /CTX_LOOP_RELEASE_BASE_URL/];
+for (const path of tracked.filter(shipped)) {
   const body = text(path) ?? "";
-  for (const needle of retired) if (body.includes(needle)) fail(`${path}: contains retired binary reference "${needle}"`);
+  for (const pattern of banned) if (pattern.test(body)) fail(`${path}: contains retired distribution reference ${pattern}`);
 }
 
-if (process.env.FEATIQ_CHECK_NPM === "1" && /^\d+\.\d+\.\d+$/.test(version)) {
+if (process.env.FEATIQ_CHECK_RELEASE === "1" && semver.test(version) && first) {
+  const base = (process.env.CTX_LOOP_DOWNLOAD_BASE ?? releaseBase.replace("$CTX_LOOP_VERSION", version)).replace(/\/$/, "");
+  const baked = first[1];
+  for (const t of targets) if (baked[t] === "unreleased") fail(`launchers: checksum for ${t} is "unreleased"; sync from an engine built by pnpm release:build`);
+  let published = null;
   try {
-    const published = execFileSync("npm", ["view", `@featiq/ctx-loop@${version}`, "version"], {
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "pipe"],
-    }).trim();
-    if (published === "") fail(`@featiq/ctx-loop@${version} is not published yet on npm (publish it, then rerun)`);
-    else if (published !== version) fail(`npm reports "${published}" for @featiq/ctx-loop@${version}`);
+    const response = await fetch(`${base}/SHA256SUMS`, { redirect: "follow" });
+    if (response.ok) published = await response.text();
+    else fail(`${base}/SHA256SUMS: HTTP ${response.status} (is release ctx-loop-v${version} published and the repo public?)`);
   } catch (error) {
-    const output = `${error.stdout ?? ""}${error.stderr ?? ""}`;
-    fail(/E404|404/.test(output)
-      ? `@featiq/ctx-loop@${version} is not published yet on npm (publish it, then rerun)`
-      : `npm view failed: ${output.trim().split("\n")[0] || error.message}`);
+    fail(`${base}/SHA256SUMS: ${error.cause?.code ?? error.message}`);
+  }
+  if (published !== null) {
+    const listed = Object.fromEntries(
+      published.split("\n").map((line) => line.trim().match(/^([0-9a-f]{64})\s+\*?ctx-loop-(\S+)$/)).filter(Boolean).map((m) => [m[2], m[1]]),
+    );
+    for (const t of targets) {
+      if (listed[t] === undefined) fail(`SHA256SUMS: no line for ctx-loop-${t}`);
+      else if (listed[t] !== baked[t]) fail(`launchers: checksum for ${t} ${baked[t]} != release SHA256SUMS ${listed[t]}`);
+    }
+  }
+  for (const t of targets) {
+    const url = `${base}/ctx-loop-${t}`;
+    try {
+      const response = await fetch(url, { method: "HEAD", redirect: "follow" });
+      if (response.status !== 200) fail(`${url}: HEAD answered HTTP ${response.status}, want 200`);
+    } catch (error) {
+      fail(`${url}: ${error.cause?.code ?? error.message}`);
+    }
   }
 }
 
@@ -102,4 +142,5 @@ if (errors.length > 0) {
   process.stderr.write(`check-pins failed:\n${errors.map((e) => `  ${e}`).join("\n")}\n`);
   process.exit(1);
 }
-process.stdout.write(`check-pins OK: ${pins} pins at ${version}\n`);
+const mode = process.env.FEATIQ_CHECK_RELEASE === "1" ? "release verified" : "offline";
+process.stdout.write(`check-pins OK (${mode}): ${launchers.length} launchers at ${version}\n`);

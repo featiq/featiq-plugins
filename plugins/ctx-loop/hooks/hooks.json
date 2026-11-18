@@ -1,1 +1,1 @@
-{"hooks":{"SessionStart":[{"matcher":"startup|resume","hooks":[{"command":"npx -y @featiq/ctx-loop@0.3.0 session register","type":"command"}]}]}}
+{"hooks":{"SessionStart":[{"matcher":"startup|resume","hooks":[{"command":"mkdir -p ~/.ctx-loop/bin && cp bin/ctx-loop ~/.ctx-loop/bin/ctx-loop && ~/.ctx-loop/bin/ctx-loop session register","type":"command"}]}]}}

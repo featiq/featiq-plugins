@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# P3 done-check: the plugin repo is the engine's generated packages, every pin equals VERSION, no Rust binary remains.
+# P3 done-check: the plugin repo is the engine's generated packages, launchers and install script; every version
+# and checksum pin agrees; no npx or npm package reference is left. Runs offline: the release-mode cases use a
+# local HTTP server in place of GitHub Releases.
 # ENGINE_DIR=<engine repo root> additionally checks the trees against the engine.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -25,47 +27,121 @@ if (cx.source.path !== "./plugins/ctx-loop") throw new Error("codex source path 
 console.log("marketplaces OK");
 '
 
+for f in install.sh ctx-loop/bin/ctx-loop plugins/ctx-loop/bin/ctx-loop; do
+  sh -n "$f"
+  echo "OK sh -n $f"
+done
+
 node scripts/check-pins.mjs
 
 SCRATCH="$(mktemp -d)"
-trap 'rm -rf "$SCRATCH"' EXIT
+SERVER_PID=""
+cleanup() {
+  if [ -n "$SERVER_PID" ]; then
+    kill "$SERVER_PID" 2>/dev/null || true
+    wait "$SERVER_PID" 2>/dev/null || true
+  fi
+  rm -rf "$SCRATCH"
+}
+trap cleanup EXIT
+
+# expect_fail <repo> <label> <stderr pattern> [env...]: check-pins must exit non-zero and say why.
 expect_fail() {
-  if (cd "$1" && node scripts/check-pins.mjs > /dev/null 2>&1); then
-    echo "sad path not caught: $2" >&2
+  local dir="$1" label="$2" pattern="$3"
+  shift 3
+  if (cd "$dir" && env "$@" node scripts/check-pins.mjs > "$SCRATCH/out" 2>&1); then
+    echo "sad path not caught: $label" >&2
     exit 1
   fi
-  echo "sad path caught: $2"
+  if ! grep -q -- "$pattern" "$SCRATCH/out"; then
+    echo "sad path failed for another reason: $label (want \"$pattern\")" >&2
+    cat "$SCRATCH/out" >&2
+    exit 1
+  fi
+  echo "sad path caught: $label"
 }
 copy_repo() {
   mkdir -p "$1"
   git ls-files -z | xargs -0 tar -cf - | tar -xf - -C "$1"
   git -C "$1" init -q
+  git -C "$1" add -A
+}
+# edit <file> <js expression over s>: rewrite a file in place, keeping its mode.
+edit() {
+  node -e '
+const fs = require("fs");
+const s = fs.readFileSync(process.argv[1], "utf8");
+fs.writeFileSync(process.argv[1], eval(process.argv[2]));
+' "$1" "$2"
 }
 
-copy_repo "$SCRATCH/pin"
-node -e '
-const fs = require("fs");
-const p = process.argv[1] + "/ctx-loop/.mcp.json";
-fs.writeFileSync(p, fs.readFileSync(p, "utf8").replace(/ctx-loop@[0-9.]+/, "ctx-loop@0.0.0"));
-' "$SCRATCH/pin"
-git -C "$SCRATCH/pin" add -A
-expect_fail "$SCRATCH/pin" "pin changed to 0.0.0"
+copy_repo "$SCRATCH/version"
+edit "$SCRATCH/version/ctx-loop/bin/ctx-loop" 's.replace(/^CTX_LOOP_VERSION=.*$/m, "CTX_LOOP_VERSION=0.0.0")'
+expect_fail "$SCRATCH/version" "launcher pinned to another version" "CTX_LOOP_VERSION=0.0.0 != VERSION"
 
-copy_repo "$SCRATCH/latest"
-node -e '
-const fs = require("fs");
-const p = process.argv[1] + "/ctx-loop/.mcp.json";
-fs.writeFileSync(p, fs.readFileSync(p, "utf8").replace(/ctx-loop@[0-9.]+/, "ctx-loop@latest"));
-' "$SCRATCH/latest"
-git -C "$SCRATCH/latest" add -A
-expect_fail "$SCRATCH/latest" "pin changed to @latest"
+copy_repo "$SCRATCH/drift"
+edit "$SCRATCH/drift/install.sh" 's.replace(/^CTX_LOOP_SHA256_linux_x64=.*$/m, "CTX_LOOP_SHA256_linux_x64=" + "a".repeat(64))'
+expect_fail "$SCRATCH/drift" "install.sh checksum differs from the plugin launcher" "checksum for linux-x64 differs"
 
-BIN=bin
-copy_repo "$SCRATCH/shim"
-mkdir -p "$SCRATCH/shim/ctx-loop/$BIN"
-echo "#!/bin/sh" > "$SCRATCH/shim/ctx-loop/$BIN/ctx-loop"
-git -C "$SCRATCH/shim" add -A
-expect_fail "$SCRATCH/shim" "retired binary shim added"
+copy_repo "$SCRATCH/mode"
+chmod 0644 "$SCRATCH/mode/plugins/ctx-loop/bin/ctx-loop"
+expect_fail "$SCRATCH/mode" "launcher lost its executable bit" "launcher is not executable"
+
+copy_repo "$SCRATCH/npx"
+printf '\nRun `npx -y ctx-loop serve`.\n' >> "$SCRATCH/npx/ctx-loop/skills/context/SKILL.md"
+expect_fail "$SCRATCH/npx" "npx left in a skill" "retired distribution reference"
+
+copy_repo "$SCRATCH/npm"
+edit "$SCRATCH/npm/plugins/ctx-loop/.mcp.json" 's.replace("serve", "serve @featiq/ctx-loop")'
+expect_fail "$SCRATCH/npm" "npm package name left in an MCP config" "retired distribution reference"
+
+# Release mode: a fixture release served over local HTTP stands in for GitHub Releases.
+ASSETS="$SCRATCH/assets"
+mkdir -p "$ASSETS"
+: > "$ASSETS/SHA256SUMS"
+for t in darwin-arm64 darwin-x64 linux-x64 linux-arm64; do
+  printf 'fixture binary %s\n' "$t" > "$ASSETS/ctx-loop-$t"
+  node -e 'const c=require("crypto"),f=require("fs");console.log(c.createHash("sha256").update(f.readFileSync(process.argv[1])).digest("hex")+"  ctx-loop-"+process.argv[2])' \
+    "$ASSETS/ctx-loop-$t" "$t" >> "$ASSETS/SHA256SUMS"
+done
+node -e '
+const http = require("http"), fs = require("fs"), path = require("path");
+const dir = process.argv[1];
+const server = http.createServer((req, res) => {
+  const file = path.join(dir, path.basename(decodeURIComponent(req.url)));
+  if (!fs.existsSync(file)) { res.writeHead(404); return res.end(); }
+  const body = fs.readFileSync(file);
+  res.writeHead(200, { "content-length": body.length });
+  res.end(req.method === "HEAD" ? undefined : body);
+});
+server.listen(0, "127.0.0.1", () => fs.writeFileSync(process.argv[2], String(server.address().port)));
+' "$ASSETS" "$SCRATCH/port" &
+SERVER_PID=$!
+for _ in $(seq 50); do [ -s "$SCRATCH/port" ] && break; sleep 0.1; done
+[ -s "$SCRATCH/port" ] || { echo "fixture release server did not start" >&2; exit 1; }
+BASE="http://127.0.0.1:$(cat "$SCRATCH/port")"
+
+copy_repo "$SCRATCH/released"
+for f in install.sh ctx-loop/bin/ctx-loop plugins/ctx-loop/bin/ctx-loop; do
+  SUMS="$ASSETS/SHA256SUMS" edit "$SCRATCH/released/$f" '
+const sums = require("fs").readFileSync(process.env.SUMS, "utf8").trim().split("\n").map((l) => l.split(/\s+/));
+sums.reduce((out, [hash, name]) => out.replace(new RegExp("^CTX_LOOP_SHA256_" + name.slice(9).replace("-", "_") + "=.*$", "m"),
+  "CTX_LOOP_SHA256_" + name.slice(9).replace("-", "_") + "=" + hash), s)'
+done
+(cd "$SCRATCH/released" && FEATIQ_CHECK_RELEASE=1 CTX_LOOP_DOWNLOAD_BASE="$BASE" node scripts/check-pins.mjs)
+echo "happy path: release mode accepts a matching fixture release"
+
+expect_fail "$ROOT" "unreleased checksums in release mode" '"unreleased"' FEATIQ_CHECK_RELEASE=1 CTX_LOOP_DOWNLOAD_BASE="$BASE"
+
+cp "$ASSETS/SHA256SUMS" "$SCRATCH/SHA256SUMS.good"
+edit "$ASSETS/SHA256SUMS" 's.replace(/^[0-9a-f]{64}(?=  ctx-loop-darwin-arm64)/m, "b".repeat(64))'
+expect_fail "$SCRATCH/released" "launcher checksum differs from the release SHA256SUMS" "!= release SHA256SUMS" \
+  FEATIQ_CHECK_RELEASE=1 CTX_LOOP_DOWNLOAD_BASE="$BASE"
+cp "$SCRATCH/SHA256SUMS.good" "$ASSETS/SHA256SUMS"
+
+rm "$ASSETS/ctx-loop-linux-arm64"
+expect_fail "$SCRATCH/released" "release asset missing" "ctx-loop-linux-arm64: HEAD answered HTTP 404" \
+  FEATIQ_CHECK_RELEASE=1 CTX_LOOP_DOWNLOAD_BASE="$BASE"
 
 if [ -n "${ENGINE_DIR:-}" ]; then
   bash scripts/sync-from-engine.sh "$ENGINE_DIR" --check

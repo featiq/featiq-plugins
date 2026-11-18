@@ -1,13 +1,13 @@
 ---
 name: list
 description: List context facts and open the review page in the browser
-allowed-tools: Bash(npx -y @featiq/ctx-loop@0.3.0 *)
+allowed-tools: Bash(ctx-loop *)
 disable-model-invocation: true
 ---
 
 Turn `/ctx-loop:list` into exactly one command:
 
-`npx -y @featiq/ctx-loop@0.3.0 list`
+`ctx-loop list`
 
 It starts the local daemon if needed, mints a one-time review link, opens it in the browser and prints a table of
 facts (id, title, state, age, URL) plus the link. Relay the table and the link. Approval happens only on the browser

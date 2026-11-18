@@ -1,7 +1,7 @@
 ---
 name: ingest-session
 description: Turn decisions made in this session into review candidates
-allowed-tools: Bash(npx -y @featiq/ctx-loop@0.3.0 *)
+allowed-tools: Bash(ctx-loop *)
 disable-model-invocation: true
 ---
 
@@ -17,7 +17,7 @@ Turn `/ctx-loop:ingest-session` into exactly one command.
    ```
 
    The evidence class is derived by ctx-loop (a user turn is user-stated, an assistant turn agent-inference).
-2. Run `npx -y @featiq/ctx-loop@0.3.0 submit --session "${CLAUDE_SESSION_ID}" --drafts <drafts-file>`.
+2. Run `ctx-loop submit --session "${CLAUDE_SESSION_ID}" --drafts <drafts-file>`.
    ctx-loop reads the transcript through the path the SessionStart hook registered, keeps only the quoted excerpts
    (never the transcript), and only turns that are new since the last submit count.
 3. Relay the reply: counts, `rejected:` lines with reasons, fact links and the one-time review link.
