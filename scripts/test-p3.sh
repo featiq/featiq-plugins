@@ -131,7 +131,11 @@ done
 (cd "$SCRATCH/released" && FEATIQ_CHECK_RELEASE=1 CTX_LOOP_DOWNLOAD_BASE="$BASE" node scripts/check-pins.mjs)
 echo "happy path: release mode accepts a matching fixture release"
 
-expect_fail "$ROOT" "unreleased checksums in release mode" '"unreleased"' FEATIQ_CHECK_RELEASE=1 CTX_LOOP_DOWNLOAD_BASE="$BASE"
+copy_repo "$SCRATCH/unreleased"
+for f in install.sh ctx-loop/bin/ctx-loop plugins/ctx-loop/bin/ctx-loop; do
+  edit "$SCRATCH/unreleased/$f" 's.replace(/^(CTX_LOOP_SHA256_[a-z0-9_]+)=.*$/gm, "$1=unreleased")'
+done
+expect_fail "$SCRATCH/unreleased" "unreleased checksums in release mode" '"unreleased"' FEATIQ_CHECK_RELEASE=1 CTX_LOOP_DOWNLOAD_BASE="$BASE"
 
 cp "$ASSETS/SHA256SUMS" "$SCRATCH/SHA256SUMS.good"
 edit "$ASSETS/SHA256SUMS" 's.replace(/^[0-9a-f]{64}(?=  ctx-loop-darwin-arm64)/m, "b".repeat(64))'

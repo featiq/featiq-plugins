@@ -1,7 +1,7 @@
 ---
 name: ingest-session
 description: Turn decisions made in this session into review candidates
-allowed-tools: Bash(~/.ctx-loop/bin/ctx-loop *)
+allowed-tools: Bash(~/.ctx-loop/codex/ctx-loop *)
 ---
 
 Turn `$ingest-session` into exactly one command.
@@ -16,7 +16,7 @@ Turn `$ingest-session` into exactly one command.
    ```
 
    The evidence class is derived by ctx-loop (a user turn is user-stated, an assistant turn agent-inference).
-2. Run `~/.ctx-loop/bin/ctx-loop submit --session <session id> --drafts <drafts-file>`.
+2. Run `~/.ctx-loop/codex/ctx-loop submit --session <session id> --drafts <drafts-file>`.
    ctx-loop reads the transcript through the path the SessionStart hook registered, keeps only the quoted excerpts
    (never the transcript), and only turns that are new since the last submit count.
 3. Relay the reply: counts, `rejected:` lines with reasons, fact links and the one-time review link.

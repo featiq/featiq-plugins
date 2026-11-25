@@ -1,1 +1,1 @@
-{"mcpServers":{"ctx-loop":{"command":"sh","args":["-c","exec \"$HOME/.ctx-loop/bin/ctx-loop\" serve"]}}}
+{"mcpServers":{"ctx-loop":{"command":"sh","args":["-c","h=$( (shasum -a 256 bin/ctx-loop || sha256sum bin/ctx-loop) 2>/dev/null | awk '{print $1}'); [ \"$h\" = d7598b5af4eccc2a2f5ea8b07c83529cba79befc6446c7dc0eb67ecc595fe584 ] && exec sh bin/ctx-loop serve; exec \"$HOME/.ctx-loop/codex/ctx-loop\" serve"],"cwd":"."}}}

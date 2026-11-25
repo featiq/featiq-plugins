@@ -1,7 +1,7 @@
 ---
 name: ingest
 description: Turn files, folders or relayed content into review candidates
-allowed-tools: Bash(~/.ctx-loop/bin/ctx-loop *)
+allowed-tools: Bash(~/.ctx-loop/codex/ctx-loop *)
 ---
 
 Turn `$ingest` into `ctx-loop` runs. Every candidate goes through the validator and ends at "needs review";
@@ -21,22 +21,22 @@ nothing here can approve or publish.
      "type": "decision", "resolution": "decided", "tags": []}]}
    ```
 
-4. Run `~/.ctx-loop/bin/ctx-loop submit --agent-draft <file...> --drafts <drafts-file>`.
+4. Run `~/.ctx-loop/codex/ctx-loop submit --agent-draft <file...> --drafts <drafts-file>`.
 5. Relay the reply: counts, every `rejected:` line with its reason, the fact links and the one-time review link.
    After a `VERBATIM:` rejection, correct and resubmit that candidate once; never resubmit persisted ones; drop
    `secrets:` rejections.
 
 ## PDF, DOCX: extract, draft, submit
 
-1. Run `~/.ctx-loop/bin/ctx-loop extract <file>`. It prints the file's text in segments under span headers
+1. Run `~/.ctx-loop/codex/ctx-loop extract <file>`. It prints the file's text in segments under span headers
    and writes nothing. A quote cannot cross two segments: copy each excerpt from one segment, character for character.
 2. Draft the candidates from that text as above, with the file's absolute path as each excerpt's `locator`.
-3. Submit with `~/.ctx-loop/bin/ctx-loop submit --agent-draft <file> --drafts <drafts-file>`.
+3. Submit with `~/.ctx-loop/codex/ctx-loop submit --agent-draft <file> --drafts <drafts-file>`.
 
 ## Folders, many files, past session `.jsonl`: you draft too
 
 Read the files (use `extract` for PDF and DOCX), draft as above, then run
-`~/.ctx-loop/bin/ctx-loop submit --agent-draft <folder-or-files...> --drafts <drafts-file>`.
+`~/.ctx-loop/codex/ctx-loop submit --agent-draft <folder-or-files...> --drafts <drafts-file>`.
 
 A past session `.jsonl` is read as its decoded turns: quote the decoded text of a turn (a real quote mark or line
 break), never the raw JSON escapes (`\"`, `\n`).
@@ -51,7 +51,9 @@ say so and stop. Otherwise:
 
 1. Write what the connector returned to a staged temp file ending in `.jsonl`, outside the project, with your
    file-writing tool: **one JSON object per line, one per unit** (a Slack message, a Notion block, a Drive or Notion
-   comment, a document paragraph), in the order the connector gave them:
+   comment, a document paragraph), in the order the connector gave them. For a Drive or Notion document relay the
+   whole document, not only the passages you will quote: ctx-loop keeps it on this machine so the person can read the
+   facts in place:
 
    ```json
    {"unit": "message", "source": "slack", "via": "claude.ai:slack", "container": "C0123ABCD", "id": "1729620000.123456", "parent_id": "1729610000.000100", "author": "Dana Ruiz", "ts": "2026-10-22T14:03:11Z", "permalink": "https://...", "text": "..."}
@@ -68,7 +70,13 @@ say so and stop. Otherwise:
    `locator` is that record's `id` (or the URL when the record has no `id`).
 3. Run:
 
-`~/.ctx-loop/bin/ctx-loop submit --relay --uri <url> --via <connector> --drafts <drafts-file> <staged-file>`
+`~/.ctx-loop/codex/ctx-loop submit --relay --uri <url> --via <connector> --drafts <drafts-file> <staged-file>`
+
+For a document add `--name <title>` (its title as the connector gave it) so the person sees its name. Relay the reply's `Read <name> with its N facts: <link>`
+lines to the person as they are, one per document. To bring a kept document up to date, run
+`$ingest --refresh <link>`: read the document again, stage it as above and run
+`~/.ctx-loop/codex/ctx-loop submit --relay --refresh --uri <url> --via <connector> --name <title> <staged-file>` (no drafts; it makes no
+new fact and re-checks the quotes of the facts already saved).
 
 Add `--team` to send them to the team's review queue instead (after `ctx-loop upgrade`). Relayed content over 128 KiB
 is refused whole. The staged file is deleted once the submit saves something; it stays on an error or when every candidate is refused. Facts are marked relayed with the connector. The

@@ -1,1 +1,1 @@
-{"hooks":{"SessionStart":[{"matcher":"startup|resume","hooks":[{"command":"mkdir -p ~/.ctx-loop/bin && cp bin/ctx-loop ~/.ctx-loop/bin/ctx-loop && ~/.ctx-loop/bin/ctx-loop session register","type":"command"}]}]}}
+{"hooks":{"SessionStart":[{"matcher":"startup|resume","hooks":[{"command":"sh \"${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT:?ctx-loop: Codex set no PLUGIN_ROOT}}/bin/ctx-loop\" session register","type":"command"}]}]}}

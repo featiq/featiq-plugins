@@ -1,11 +1,13 @@
 #!/bin/sh
 # ctx-loop launcher: runs the pinned ctx-loop binary, downloading and verifying it on first use.
 CTX_LOOP_VERSION=0.3.1
-CTX_LOOP_SHA256_darwin_arm64=unreleased
-CTX_LOOP_SHA256_darwin_x64=unreleased
-CTX_LOOP_SHA256_linux_x64=unreleased
-CTX_LOOP_SHA256_linux_arm64=unreleased
+CTX_LOOP_SHA256_darwin_arm64=3a1f8ea8663376b337595732c2a8d9d294db283c3671930461623c50bbaefc12
+CTX_LOOP_SHA256_darwin_x64=5f534db5d47819993d93286547cf8a8833a92eb64bc09124f25722f3a7ff6400
+CTX_LOOP_SHA256_linux_x64=3f895f99aebc5ecc6269847ffcd243ed7aa28d07939cc537a69f5c42a20bb475
+CTX_LOOP_SHA256_linux_arm64=e75e264fc59d5c9836a4ef4ffbd734027ac0313de9e0ce1cd5331752a042c500
 CTX_LOOP_MODE=run
+# Codex only: where this launcher copies itself under the ctx-loop home, so skills can call one fixed path.
+CTX_LOOP_SELF_COPY=codex/ctx-loop
 
 if [ "$CTX_LOOP_MODE" = run ] && [ -n "${CTX_LOOP_BIN:-}" ]; then
   exec "$CTX_LOOP_BIN" "$@"
@@ -21,6 +23,15 @@ fail() {
 root=${CTX_LOOP_HOME:-$HOME/.ctx-loop}
 bin=$root/bin
 final=$bin/ctx-loop-$CTX_LOOP_VERSION
+
+# Write-then-rename: a shell that is running the old copy keeps reading the old file.
+if [ -n "$CTX_LOOP_SELF_COPY" ]; then
+  copy=$root/$CTX_LOOP_SELF_COPY
+  if [ "$0" != "$copy" ] && [ -f "$0" ] && ! cmp -s "$0" "$copy" 2>/dev/null; then
+    (umask 077 && mkdir -p "${copy%/*}" && cp "$0" "$copy.tmp-$$" && chmod 0700 "$copy.tmp-$$" && mv -f "$copy.tmp-$$" "$copy") ||
+      { rm -f "$copy.tmp-$$"; printf 'ctx-loop: could not copy the launcher to %s\n' "$copy" >&2; }
+  fi
+fi
 
 install_done() {
   tmp=$bin/.ctx-loop.tmp-$$
@@ -120,7 +131,10 @@ if [ ! -x "$final" ]; then
     cd "$bin" &&
       printf '%s\n' ctx-loop-[0-9]* | sort -V |
       awk '{ a[NR] = $0 } END { for (i = 1; i <= NR - 2; i++) print a[i] }' |
-      while IFS= read -r old; do rm -f "$old"; done
+      while IFS= read -r old; do
+        # install.sh's wrapper execs one fixed version and cannot download it again: never prune that one.
+        grep -qF "/$old\"" ctx-loop 2>/dev/null || rm -f "$old"
+      done
   )
 fi
 

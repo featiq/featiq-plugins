@@ -18,7 +18,7 @@ ENGINE="$(cd "$ENGINE" && pwd)"
 CLI="$ENGINE/featiq/packages/cli"
 [ -f "$CLI/package.json" ] || { echo "not an engine root: $ENGINE" >&2; exit 2; }
 
-# The engine renders its checked-in launchers from dist-bin/SHA256SUMS when present, else `unreleased`.
+# The engine renders its checked-in launchers from its checked-in agent/SHA256SUMS (written by `pnpm release:build`).
 node "$CLI/agent/generate.mjs" --check || { echo "engine agent output is stale; regenerate it in the engine first" >&2; exit 1; }
 
 VERSION_NEW="$(node -p 'require(process.argv[1]).version' "$CLI/package.json")"
