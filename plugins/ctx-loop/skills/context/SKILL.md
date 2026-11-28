@@ -8,10 +8,10 @@ Turn `$context <arg>` into this command, in plain text mode (never `--json`):
 
 `~/.ctx-loop/codex/ctx-loop context <arg>`
 
-`<arg>` is the fact id the user gave, or their search words. For a team's facts add `--team`. The reply has one of
+`<arg>` is the fact id the user gave, or their search words. The reply has one of
 two shapes.
 
-**Facts** (a team's reply has at most 5 facts; a single id is one fact, and you may read as many ids as you need): each with a mark (verified or not checked), an instruction line you
+**Facts** (a reply has at most 5 facts; a single id is one fact, and you may read as many ids as you need): each with a mark (verified or not checked), an instruction line you
 must follow, its verbatim quotes, source, dates and a `Citation:` line; or the reason a fact is withheld
 (`NOT_SHARED`, `REJECTED`, `EXPIRED`, `REPLACED`, `WRONG_SCOPE`, `QUALITY_HOLD`); or "No matching context." Use only
 what it returns, follow each fact's instruction line, end answers with the citation line of each fact used, and

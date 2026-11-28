@@ -1,18 +1,9 @@
 ---
 name: login
-description: Connect this machine to a team so the other skills can use --team
+description: Say that team mode is not available yet
 allowed-tools: Bash(ctx-loop *)
 disable-model-invocation: true
 ---
 
-Turn `/ctx-loop:login` into exactly one command:
-
-`ctx-loop upgrade`
-
-Add `--origin <url>` when the user names the team service. It opens the browser, where the user approves connecting
-this machine to a team and moving their published facts into it; re-run it to resume an interrupted move. Facts
-waiting for review and drafts stay local. Relay what it prints.
-
-Once connected, a team token is stored on this machine and `--team` works on `context`, `propose-edit`, `web` and
-the relay flow of `submit`, for example `ctx-loop context --team <id>`. Without that step a `--team`
-command fails and says to run the upgrade first. The token reads, relays and proposes; it can never approve or publish.
+Turn `/ctx-loop:login` into one reply: relay "Team mode isn't available yet." Run no command. Facts stay on this
+machine; the user reviews and publishes them locally with `ctx-loop web`.

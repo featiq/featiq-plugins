@@ -1,28 +1,15 @@
 ---
 name: publish
-description: Get a fact published: open the review page locally, or send it to the team in team mode
+description: Get a fact published: open the review page locally
 allowed-tools: Bash(ctx-loop *)
 disable-model-invocation: true
 ---
 
-Turn `/ctx-loop:publish` into the one path that fits where the fact is. Nothing here approves or publishes: a fact goes
+Turn `/ctx-loop:publish` into one command. Nothing here approves or publishes: a fact goes
 live only when a person clicks in the browser, and there is no command or tool that does it for them, so never try.
 
-Local fact (the default; nothing is pushed anywhere): run
+Nothing is pushed anywhere. Run
 
 `ctx-loop web`
 
 It opens a one-time review link. Relay the link and tell the user to approve and publish the fact there.
-
-Team mode (`team.json` exists, after the user ran the upgrade step from `/ctx-loop:login`):
-
-- A relayed candidate that is not in the team yet: run
-  `ctx-loop submit --relay --team --uri <url> --via <connector> --drafts - <staged-file>`
-  with the drafts JSON on stdin, as the relay flow in `/ctx-loop:ingest` does. It lands in the team's review queue.
-- A local fact that is already published and should move to the team: run
-  `ctx-loop upgrade`
-  The browser asks the user to approve the move; re-run it to resume.
-- To look at the team's queue: `ctx-loop web --team`
-
-A local fact still in `needs_review` never goes to the team queue: it is published locally in the browser first, and
-only then moved with the upgrade step. Relay the result and the link the command prints.
