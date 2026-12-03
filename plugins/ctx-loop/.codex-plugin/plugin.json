@@ -1,1 +1,1 @@
-{"name":"ctx-loop","version":"0.3.2","description":"FeatIQ Context Engine — the context loop: ingest decisions as facts, approve them in the browser, serve them into AI sessions.","skills":"./skills/","mcpServers":"./.mcp.json"}
+{"name":"ctx-loop","version":"0.3.2","description":"FeatIQ Context Engine: run a local context loop over short, source-quoted facts you verify in the browser, with re-check dates and warmed sets for today's task.","skills":"./skills/","mcpServers":"./.mcp.json"}
