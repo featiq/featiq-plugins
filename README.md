@@ -1,95 +1,105 @@
-# FeatIQ Context Engine plugins
+<div align="center">
 
-A team context store that runs the maintenance loop a forward-deployed
-engineer would run — capture, draft, decay-flag, retire — with a human
-approving every judgment call in seconds, serving fine-grained,
-provenance-tagged context into AI sessions on demand.
+# FeatIQ Context Engine
 
-This repo is the plugin marketplace home (`featiq`) for the **ctx-loop**
-plugin, for Claude Code and Codex. The plugin is skills, a hook and an MCP
-config that run a small launcher, `bin/ctx-loop`. On first use the launcher
-downloads the `ctx-loop` binary for your platform (macOS or Linux, arm64 or
-x64) from this repo's GitHub Releases, checks its SHA-256 against the value
-pinned in the plugin, and keeps it in `~/.ctx-loop/bin`. Nothing else is
-installed; Node is not needed.
+**Your attention decides. Keep AI agents on verified facts.**
 
-To run `ctx-loop` from a terminal without a plugin:
+<a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license" /></a>
+<a href="#how-it-works"><img src="https://img.shields.io/badge/platforms-macOS%20%7C%20Linux-lightgrey" alt="Supported platforms: macOS arm64, macOS x64, Linux arm64, Linux x64" /></a>
 
-```sh
-curl -fsSL https://raw.githubusercontent.com/featiq/featiq-plugins/main/install.sh | sh
-```
+[featiq.dev](https://featiq.dev) | [Install](#install) | [Security](SECURITY.md)
+
+</div>
+
+This repository is the `featiq` plugin marketplace for the `ctx-loop` plugin for Claude Code and Codex. FeatIQ Context Engine is a free local fact store and context loop for developers who want AI agents on short, source-quoted facts they verify and group for today's task instead of cold-start guesses or stale project notes. It runs on your machine with no account. Learn more at [featiq.dev](https://featiq.dev) or jump to [Install](#install).
 
 ## Install
 
-Claude Code:
+### Claude Code
 
-```
+Inside Claude Code, add the marketplace and install the plugin, then restart your session:
+
+```text
 /plugin marketplace add featiq/featiq-plugins
 /plugin install ctx-loop@featiq
 ```
 
-Codex:
+### Codex
+
+Add the marketplace from your terminal:
 
 ```sh
 codex plugin marketplace add featiq/featiq-plugins
 ```
 
-Then in Codex run `/plugins` and install `ctx-loop`, and trust the SessionStart
-hook in `/hooks`. The hook copies the launcher to `~/.ctx-loop/bin/ctx-loop`,
-which the Codex MCP config runs. If the MCP server does not connect, start one
-session so the hook runs, then register it directly:
+Restart Codex, run `/plugins` to install `ctx-loop`, and trust the `SessionStart` hook in `/hooks`. The hook copies the launcher to `~/.ctx-loop/bin/ctx-loop`, which the Codex MCP config runs.
+
+If the MCP server does not connect, start one session so the hook runs, then register it directly:
 
 ```sh
 codex mcp add ctx-loop -- ~/.ctx-loop/bin/ctx-loop serve
 ```
 
-Uninstalling the plugin leaves `~/.ctx-loop/` (config, facts) intact.
+### Terminal
+
+To install the standalone `ctx-loop` binary without a plugin:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/featiq/featiq-plugins/main/install.sh | sh
+```
+
+## How it works
+
+The `ctx-loop` plugin bundles skills, a `SessionStart` hook, and an MCP config that run a small launcher, `bin/ctx-loop`.
+
+- **First-run download and checksum check**: On first use, the launcher downloads the `ctx-loop` binary for your platform from this repository's [GitHub Releases](https://github.com/featiq/featiq-plugins/releases), checks its SHA-256 digest against the checksum recorded in the plugin, and stores it in `~/.ctx-loop/bin`. Node is not needed.
+- **Local files**: Configuration and your local fact store live under `~/.ctx-loop`. Your existing source documents stay where they already live.
+- **Supported platforms**: macOS arm64, macOS x64, Linux arm64, and Linux x64. There is no Windows build.
+- **Uninstalling**: Removing the plugin leaves `~/.ctx-loop` (your configuration and stored facts) in place and leaves your source files untouched.
 
 ## Skills
 
+Invoke skills as `/ctx-loop:<skill>` in Claude Code or `$<skill>` in Codex.
+
 | Skill | What it does |
-|---|---|
-| `ask`, `context` | Pull approved facts into the session |
-| `connect` | Save the places your agent's connectors read, and pull one when you ask |
-| `save`, `ingest` | Turn files, folders or relayed content into review candidates |
-| `ingest-session` | Draft candidates from the current session |
-| `list` | List facts and open the review page in your browser |
-| `login` | Connect this machine to a team |
-| `edit`, `propose-edit` | Propose a new version of a published fact |
-| `publish` | Get a fact published: review locally, or send it to the team |
-| `review` | Open the review page to approve what is waiting |
-| `warm` | Keep a sorted list of facts for one task until a time you name |
+| --- | --- |
+| `ask`, `context` | Pull matching facts into the session by ID or search words, with verification marks and source quotes |
+| `connect` | Save locations your agent's existing connectors read, and pull content when you ask |
+| `save`, `ingest` | Draft source-quoted fact candidates from files, folders, or relayed content |
+| `ingest-session` | Draft fact candidates from decisions made in the current session |
+| `list` | List stored facts and open the local review page in your browser |
+| `edit`, `propose-edit` | Propose a new version of a verified fact for browser review |
+| `publish` | Open the local browser review page to verify a drafted fact |
+| `review` | Open the local browser review page to verify, edit, or reject waiting facts |
+| `warm` | Group existing facts into a time-bounded warmed set for one task |
 
-In Claude Code they are `/ctx-loop:<skill>`; in Codex, `$<skill>`.
+## Trust and security
 
-Every candidate lands in **Needs review**. Your agent can already use your own
-facts, marked "not checked", until you verify them on the fact page in the
-browser — verifying is human-only and one click. A query with no match returns
-"no matching context", never unrelated facts.
+FeatIQ Context Engine runs on your machine with no account.
 
-## Security model
+- **Unchecked facts work right away**: Drafted facts can be read immediately marked "Not checked", so your agent states when context has not been verified yet.
+- **Human-only verify rule**: Only a person clicking Verify in the local browser review page on `127.0.0.1` can mark a fact verified. No skill, MCP tool, or CLI path can verify or publish a fact.
+- **No guessing on misses**: A query with no match returns "no matching context" instead of unrelated facts.
+- **Secrets refused**: Secret-shaped strings are refused before storage.
+- **Query hashes only**: Serve events store query hashes, never query text.
 
-- Secrets fail closed per segment, before anything is stored or sent to a model.
-- Verifying lives only behind the cookie-authed browser fact page — no skill,
-  MCP tool, or CLI path can verify or publish.
-- Serve events store query hashes, never query text.
+See [SECURITY.md](SECURITY.md) for vulnerability reporting and security scope.
 
 ## Repo layout
 
-```
+```text
 .claude-plugin/marketplace.json   Claude Code marketplace "featiq"
 .agents/plugins/marketplace.json  Codex marketplace "featiq"
-ctx-loop/                         Claude Code plugin, launcher in bin/ (generated by the engine)
-plugins/ctx-loop/                 Codex plugin, launcher in bin/ (generated by the engine)
-install.sh                        terminal install script (generated by the engine)
-VERSION                           the one version every launcher and manifest must equal
+ctx-loop/                         Claude Code plugin and launcher in bin/ (generated)
+plugins/ctx-loop/                 Codex plugin and launcher in bin/ (generated)
+install.sh                        Terminal install script (generated)
+VERSION                           Version every launcher and manifest must match
 scripts/                          sync-from-engine.sh, check-pins.mjs, test-p3.sh
-RELEASE.md                        release runbook
+RELEASE.md                        Release runbook
 ```
 
-`ctx-loop/`, `plugins/ctx-loop/` and `install.sh` are never edited by hand:
-they are copied from the engine repo by `scripts/sync-from-engine.sh`.
+`ctx-loop/`, `plugins/ctx-loop/`, and `install.sh` are generated by the engine and copied here by `scripts/sync-from-engine.sh`. Never edit generated files by hand. `scripts/check-pins.mjs` checks that launcher checksums and `VERSION` match across the generated files.
 
 ## License
 
-TBD — choose one before the first public release.
+This repository is licensed under the [MIT License](LICENSE). Copyright FeatIQ.

@@ -1,1 +1,13 @@
-{"name":"featiq","owner":{"name":"Fairs Place LLC"},"plugins":[{"description":"FeatIQ Context Engine: capture decisions as pinned, human-verified context facts and serve them into AI sessions.","name":"ctx-loop","source":"./ctx-loop"}]}
+{
+  "name": "featiq",
+  "owner": {
+    "name": "FeatIQ"
+  },
+  "plugins": [
+    {
+      "description": "FeatIQ Context Engine: local fact store and context loop. Keep agents on short, source-quoted facts you verify, with re-check dates and warmed sets for today's task.",
+      "name": "ctx-loop",
+      "source": "./ctx-loop"
+    }
+  ]
+}
