@@ -88,21 +88,27 @@ chmod 0644 "$SCRATCH/mode/plugins/ctx-loop/bin/ctx-loop"
 expect_fail "$SCRATCH/mode" "launcher lost its executable bit" "launcher is not executable"
 
 copy_repo "$SCRATCH/npx"
-printf '\nRun `npx -y ctx-loop serve`.\n' >> "$SCRATCH/npx/ctx-loop/skills/context/SKILL.md"
+printf '\nRun `npx -y ctx-loop serve`.\n' >> "$SCRATCH/npx/ctx-loop/skills/save/SKILL.md"
 expect_fail "$SCRATCH/npx" "npx left in a skill" "retired distribution reference"
 
 copy_repo "$SCRATCH/npm"
 edit "$SCRATCH/npm/plugins/ctx-loop/.mcp.json" 's.replace("serve", "serve @featiq/ctx-loop")'
 expect_fail "$SCRATCH/npm" "npm package name left in an MCP config" "retired distribution reference"
 
-# Release mode: a fixture release served over local HTTP stands in for GitHub Releases.
+copy_repo "$SCRATCH/asset"
+edit "$SCRATCH/asset/install.sh" 's.replace(/^(\s*url=\S*\/ctx-loop-\$target)(\.gz)?$/m, (_, u, gz) => u + (gz ? "" : ".gz"))'
+expect_fail "$SCRATCH/asset" "install.sh downloads another asset name than the plugin launchers" "install.sh: downloads ctx-loop-\$target"
+
+# Release mode: a fixture release served over local HTTP stands in for GitHub Releases. Its assets carry the name the
+# launchers download (ctx-loop-<os>-<arch>.gz since 0.4.0, no suffix before).
+SUFFIX="$(sed -nE 's|^[[:space:]]*url=.*/ctx-loop-\$target(\.gz)?$|\1|p' ctx-loop/bin/ctx-loop)"
 ASSETS="$SCRATCH/assets"
 mkdir -p "$ASSETS"
 : > "$ASSETS/SHA256SUMS"
 for t in darwin-arm64 darwin-x64 linux-x64 linux-arm64; do
-  printf 'fixture binary %s\n' "$t" > "$ASSETS/ctx-loop-$t"
+  printf 'fixture binary %s\n' "$t" > "$ASSETS/ctx-loop-$t$SUFFIX"
   node -e 'const c=require("crypto"),f=require("fs");console.log(c.createHash("sha256").update(f.readFileSync(process.argv[1])).digest("hex")+"  ctx-loop-"+process.argv[2])' \
-    "$ASSETS/ctx-loop-$t" "$t" >> "$ASSETS/SHA256SUMS"
+    "$ASSETS/ctx-loop-$t$SUFFIX" "$t$SUFFIX" >> "$ASSETS/SHA256SUMS"
 done
 node -e '
 const http = require("http"), fs = require("fs"), path = require("path");
@@ -125,8 +131,8 @@ copy_repo "$SCRATCH/released"
 for f in install.sh ctx-loop/bin/ctx-loop plugins/ctx-loop/bin/ctx-loop; do
   SUMS="$ASSETS/SHA256SUMS" edit "$SCRATCH/released/$f" '
 const sums = require("fs").readFileSync(process.env.SUMS, "utf8").trim().split("\n").map((l) => l.split(/\s+/));
-sums.reduce((out, [hash, name]) => out.replace(new RegExp("^CTX_LOOP_SHA256_" + name.slice(9).replace("-", "_") + "=.*$", "m"),
-  "CTX_LOOP_SHA256_" + name.slice(9).replace("-", "_") + "=" + hash), s)'
+const key = (name) => "CTX_LOOP_SHA256_" + name.slice(9).replace(/\.gz$/, "").replace("-", "_");
+sums.reduce((out, [hash, name]) => out.replace(new RegExp("^" + key(name) + "=.*$", "m"), key(name) + "=" + hash), s)'
 done
 (cd "$SCRATCH/released" && FEATIQ_CHECK_RELEASE=1 CTX_LOOP_DOWNLOAD_BASE="$BASE" node scripts/check-pins.mjs)
 echo "happy path: release mode accepts a matching fixture release"
@@ -143,8 +149,8 @@ expect_fail "$SCRATCH/released" "launcher checksum differs from the release SHA2
   FEATIQ_CHECK_RELEASE=1 CTX_LOOP_DOWNLOAD_BASE="$BASE"
 cp "$SCRATCH/SHA256SUMS.good" "$ASSETS/SHA256SUMS"
 
-rm "$ASSETS/ctx-loop-linux-arm64"
-expect_fail "$SCRATCH/released" "release asset missing" "ctx-loop-linux-arm64: HEAD answered HTTP 404" \
+rm "$ASSETS/ctx-loop-linux-arm64$SUFFIX"
+expect_fail "$SCRATCH/released" "release asset missing" "ctx-loop-linux-arm64$SUFFIX: HEAD answered HTTP 404" \
   FEATIQ_CHECK_RELEASE=1 CTX_LOOP_DOWNLOAD_BASE="$BASE"
 
 if [ -n "${ENGINE_DIR:-}" ]; then
