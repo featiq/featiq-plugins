@@ -4,6 +4,8 @@
 // its SHA256SUMS must equal every launcher's baked checksums, and every asset URL must answer 200 to an
 // unauthenticated HEAD, the same way the launcher downloads it. CTX_LOOP_DOWNLOAD_BASE overrides the
 // release URL, as it does in the launcher (used to check a local build before upload).
+// The asset name is the one the launchers download: ctx-loop-<os>-<arch>.gz since 0.4.0, ctx-loop-<os>-<arch>
+// before. All three launchers must agree on it, and the release SHA256SUMS lines must name that file.
 import { execFileSync } from "node:child_process";
 import { readFileSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -52,6 +54,7 @@ const targets = ["darwin-arm64", "darwin-x64", "linux-x64", "linux-arm64"];
 const releaseBase = "https://github.com/featiq/featiq-plugins/releases/download/ctx-loop-v$CTX_LOOP_VERSION";
 const launchers = ["ctx-loop/bin/ctx-loop", "plugins/ctx-loop/bin/ctx-loop", "install.sh"];
 const sums = new Map();
+const suffixes = new Map();
 for (const path of launchers) {
   const body = text(path);
   if (body === null) {
@@ -63,6 +66,9 @@ for (const path of launchers) {
   const pinned = body.match(/^CTX_LOOP_VERSION=(.*)$/m)?.[1];
   if (pinned !== version) fail(`${path}: CTX_LOOP_VERSION=${pinned ?? "<missing>"} != VERSION ${version}`);
   if (!body.includes(releaseBase)) fail(`${path}: download base is not ${releaseBase}`);
+  const asset = body.match(/^\s*url=\S*\/ctx-loop-\$target(\.gz)?$/m);
+  if (!asset) fail(`${path}: no download URL ending in /ctx-loop-$target or /ctx-loop-$target.gz`);
+  else suffixes.set(path, asset[1] ?? "");
   const own = {};
   for (const t of targets) {
     const value = body.match(new RegExp(`^CTX_LOOP_SHA256_${t.replace("-", "_")}=(.*)$`, "m"))?.[1];
@@ -78,6 +84,11 @@ for (const [path, own] of rest) {
     if (own[t] !== first[1][t]) fail(`${path}: checksum for ${t} differs from ${first[0]}`);
   }
 }
+const [firstSuffix] = [...suffixes.entries()];
+for (const [path, suffix] of suffixes) {
+  if (suffix !== firstSuffix[1]) fail(`${path}: downloads ctx-loop-$target${suffix}, but ${firstSuffix[0]} downloads ctx-loop-$target${firstSuffix[1]}`);
+}
+const suffix = firstSuffix?.[1] ?? "";
 
 // MCP servers and hooks go through the launcher.
 for (const dir of ["ctx-loop", "plugins/ctx-loop"]) {
@@ -120,15 +131,17 @@ if (process.env.FEATIQ_CHECK_RELEASE === "1" && semver.test(version) && first) {
   }
   if (published !== null) {
     const listed = Object.fromEntries(
-      published.split("\n").map((line) => line.trim().match(/^([0-9a-f]{64})\s+\*?ctx-loop-(\S+)$/)).filter(Boolean).map((m) => [m[2], m[1]]),
+      published.split("\n").map((line) => line.trim().match(/^([0-9a-f]{64})\s+\*?(\S+)$/)).filter(Boolean).map((m) => [m[2], m[1]]),
     );
     for (const t of targets) {
-      if (listed[t] === undefined) fail(`SHA256SUMS: no line for ctx-loop-${t}`);
+      const name = `ctx-loop-${t}${suffix}`;
+      listed[t] = listed[name];
+      if (listed[t] === undefined) fail(`SHA256SUMS: no line for ${name}`);
       else if (listed[t] !== baked[t]) fail(`launchers: checksum for ${t} ${baked[t]} != release SHA256SUMS ${listed[t]}`);
     }
   }
   for (const t of targets) {
-    const url = `${base}/ctx-loop-${t}`;
+    const url = `${base}/ctx-loop-${t}${suffix}`;
     try {
       const response = await fetch(url, { method: "HEAD", redirect: "follow" });
       if (response.status !== 200) fail(`${url}: HEAD answered HTTP ${response.status}, want 200`);
