@@ -1,8 +1,10 @@
 ---
 name: ask
-description: Pull approved context facts into this session by id or search words
+description: Use when the user asks to pull approved context facts into this session by id or search words
 allowed-tools: Bash(~/.ctx-loop/codex/ctx-loop *)
 ---
+
+Run this only when the user asked for it; never start it on your own initiative.
 
 Turn `$ask <arg>` into this command, in plain text mode (never `--json`):
 

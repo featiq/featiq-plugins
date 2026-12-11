@@ -32,12 +32,12 @@ Add the marketplace from your terminal:
 codex plugin marketplace add featiq/featiq-plugins
 ```
 
-Restart Codex, run `/plugins` to install `ctx-loop`, and trust the `SessionStart` hook in `/hooks`. The hook copies the launcher to `~/.ctx-loop/bin/ctx-loop`, which the Codex MCP config runs.
+Restart Codex, run `/plugins` to install `ctx-loop`, and trust the `SessionStart` hook in `/hooks`. The hook copies the launcher to `~/.ctx-loop/codex/ctx-loop`, which the Codex MCP config runs.
 
 If the MCP server does not connect, start one session so the hook runs, then register it directly:
 
 ```sh
-codex mcp add ctx-loop -- ~/.ctx-loop/bin/ctx-loop serve
+codex mcp add ctx-loop -- ~/.ctx-loop/codex/ctx-loop serve
 ```
 
 ### Terminal
@@ -47,6 +47,21 @@ To install the standalone `ctx-loop` binary without a plugin:
 ```sh
 curl -fsSL https://raw.githubusercontent.com/featiq/featiq-plugins/main/install.sh | sh
 ```
+
+## Upgrading
+
+Claude Code does not update plugins from third-party marketplaces by default. From your terminal, refresh the marketplace and update the plugin:
+
+```sh
+claude plugin marketplace update featiq
+claude plugin update ctx-loop@featiq
+```
+
+Or open `/plugin`, go to Installed, and choose Update now. Then run `/reload-plugins` or start a new session. To get updates automatically, open `/plugin`, go to Marketplaces, select `featiq`, and turn on auto-update.
+
+For Codex, refresh the marketplace, then open `/plugins` and update `ctx-loop`. See the [Codex plugin docs](https://developers.openai.com/codex/plugins/build).
+
+The new version stops an older `ctx-loop` background service the first time it starts, so you need no manual step. Your stored facts under `~/.ctx-loop` are kept.
 
 ## How it works
 
@@ -63,15 +78,10 @@ Invoke skills as `/ctx-loop:<skill>` in Claude Code or `$<skill>` in Codex.
 
 | Skill | What it does |
 | --- | --- |
-| `ask`, `context` | Pull matching facts into the session by ID or search words, with verification marks and source quotes |
-| `connect` | Save locations your agent's existing connectors read, and pull content when you ask |
-| `save`, `ingest` | Draft source-quoted fact candidates from files, folders, or relayed content |
-| `ingest-session` | Draft fact candidates from decisions made in the current session |
-| `list` | List stored facts and open the local review page in your browser |
-| `edit`, `propose-edit` | Propose a new version of a verified fact for browser review |
-| `publish` | Open the local browser review page to verify a drafted fact |
+| `save` | Draft source-quoted fact candidates from files, folders, a pasted Slack, Notion or Drive link (read through your own signed-in connector), a saved source (`--source <name>`) or this session (`--session`) |
 | `review` | Open the local browser review page to verify, edit, or reject waiting facts |
-| `warm` | Group existing facts into a time-bounded warmed set for one task |
+| `now` | Pull the facts for the task or meeting in front of you into the session, grouped as a time-bounded warmed set |
+| `ask` | Pull matching facts into the session by ID or search words, with verification marks and source quotes |
 
 ## Trust and security
 

@@ -8,7 +8,7 @@
 ## What to include
 
 - **Component**: Which part of FeatIQ Context Engine is affected (launcher, `install.sh`, skills, hook, MCP server, local review page, or local store).
-- **Version**: The release tag or version (for example `ctx-loop-v0.3.2`).
+- **Version**: The release tag or version (for example `ctx-loop-v0.4.0`).
 - **Operating system**: Your OS and architecture (macOS arm64, macOS x64, Linux arm64, or Linux x64).
 - **Steps to reproduce**: Clear reproduction steps or a minimal proof of concept.
 - **Impact**: What an attacker can read, modify, or execute, and what preconditions are required.
@@ -27,4 +27,4 @@ Security reports cover:
 
 ## Supported version
 
-Only the latest release (`ctx-loop-v0.3.2`) is supported with security updates.
+Only the latest release (`ctx-loop-v0.4.0`) is supported with security updates.
