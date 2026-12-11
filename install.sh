@@ -1,10 +1,10 @@
 #!/bin/sh
 # ctx-loop launcher: runs the pinned ctx-loop binary, downloading and verifying it on first use.
-CTX_LOOP_VERSION=0.3.2
-CTX_LOOP_SHA256_darwin_arm64=90ed381fbc0afc44139e75d01f35ff87ecb9320afc92f97216ecf3a2c095f242
-CTX_LOOP_SHA256_darwin_x64=b6ba825e138ae96c5d83da60c4033545b4278c257cf88ee4dad32bc4b5b28816
-CTX_LOOP_SHA256_linux_x64=707515602571f3cf791951c57d02e52c3e3d648db8f96d27dfade54e41c39997
-CTX_LOOP_SHA256_linux_arm64=6359af0634ccc3d0bc74d524edc96d25f2a36d3bf87fe01ae9f8fe671b45624c
+CTX_LOOP_VERSION=0.4.0
+CTX_LOOP_SHA256_darwin_arm64=a686186ad4ec738aed3a52439a661a4fff88a5812e279775af5d19272cb6365d
+CTX_LOOP_SHA256_darwin_x64=65478c5e30548af13a15921744cc94c3581863a0c03ffb64535171c2eb85de10
+CTX_LOOP_SHA256_linux_x64=eb57ae2fc00c889a589505394bad55b01d2b0bf5719dde10c1141a9cac9a60d8
+CTX_LOOP_SHA256_linux_arm64=1e57104000fb8e4b17f33383c2f72081ba425578c81e5ac96d683a7ccb05c921
 CTX_LOOP_MODE=install
 # Codex only: where this launcher copies itself under the ctx-loop home, so skills can call one fixed path.
 CTX_LOOP_SELF_COPY=
@@ -91,6 +91,8 @@ else
   fail 71 "missing tool: shasum or sha256sum"
 fi
 
+command -v gzip >/dev/null 2>&1 || fail 71 "missing tool: gzip"
+
 if [ "$want" = "unreleased" ]; then
   fail 70 "this plugin build has no published ctx-loop $CTX_LOOP_VERSION binary (checksum is 'unreleased')"
 fi
@@ -99,6 +101,7 @@ umask 077
 mkdir -p "$bin"
 lock=$bin/.download.lock
 part=$bin/.ctx-loop-$CTX_LOOP_VERSION.part-$$
+gz=$bin/.ctx-loop-$CTX_LOOP_VERSION.gz-$$
 
 until mkdir "$lock" 2>/dev/null; do
   if [ -x "$final" ]; then
@@ -110,20 +113,22 @@ until mkdir "$lock" 2>/dev/null; do
   fi
   sleep 1
 done
-trap 'rm -f "$part"; rmdir "$lock" 2>/dev/null' EXIT
+trap 'rm -f "$part" "$gz"; rmdir "$lock" 2>/dev/null' EXIT
 trap 'exit 1' HUP INT TERM
 
 if [ ! -x "$final" ]; then
-  url=${CTX_LOOP_DOWNLOAD_BASE:-https://github.com/featiq/featiq-plugins/releases/download/ctx-loop-v$CTX_LOOP_VERSION}/ctx-loop-$target
+  url=${CTX_LOOP_DOWNLOAD_BASE:-https://github.com/featiq/featiq-plugins/releases/download/ctx-loop-v$CTX_LOOP_VERSION}/ctx-loop-$target.gz
   size=$(curl -sIL "$url" 2>/dev/null | tr -d '\r' |
     awk 'tolower($1) == "content-length:" { n = $2 } END { print int((n + 524288) / 1048576) }')
   printf 'ctx-loop: downloading ctx-loop %s (%s MB) from github.com/featiq/featiq-plugins, then checking its SHA-256.\n' "$CTX_LOOP_VERSION" "$size" >&2
   # shellcheck disable=SC2086
-  curl -fsSL ${CTX_LOOP_CURL_OPTS:-} -o "$part" "$url" || fail 73 "download failed: $url"
-  got=$(sha256 "$part")
+  curl -fsSL ${CTX_LOOP_CURL_OPTS:-} -o "$gz" "$url" || fail 73 "download failed: $url"
+  got=$(sha256 "$gz")
   if [ "$got" != "$want" ]; then
     fail 70 "SHA-256 mismatch for $url: expected $want, got $got"
   fi
+  gzip -dc "$gz" >"$part" || fail 74 "could not decompress $url"
+  rm -f "$gz"
   chmod 0755 "$part"
   mv "$part" "$final"
   printf 'ctx-loop: SHA-256 verified; installed to %s.\n' "$final" >&2
