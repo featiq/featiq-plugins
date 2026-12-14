@@ -24,6 +24,8 @@ Inside Claude Code, add the marketplace and install the plugin, then restart you
 /plugin install ctx-loop@featiq
 ```
 
+Then turn on updates: open `/plugin`, go to Marketplaces, select `featiq`, and turn on auto-update. Claude Code leaves auto-update off for third-party marketplaces, so without this step you keep the version you installed.
+
 ### Codex
 
 Add the marketplace from your terminal:
@@ -50,14 +52,16 @@ curl -fsSL https://raw.githubusercontent.com/featiq/featiq-plugins/main/install.
 
 ## Upgrading
 
-Claude Code does not update plugins from third-party marketplaces by default. From your terminal, refresh the marketplace and update the plugin:
+With auto-update on for `featiq`, Claude Code installs a new version during a session and shows a `Plugin updated` notice. Run `/reload-plugins` to use it now, or it loads in your next session.
+
+Without auto-update, refresh the marketplace and update the plugin from your terminal:
 
 ```sh
 claude plugin marketplace update featiq
 claude plugin update ctx-loop@featiq
 ```
 
-Or open `/plugin`, go to Installed, and choose Update now. Then run `/reload-plugins` or start a new session. To get updates automatically, open `/plugin`, go to Marketplaces, select `featiq`, and turn on auto-update.
+Or open `/plugin`, go to Installed, and choose Update now. Then run `/reload-plugins` or start a new session. To stop doing this by hand, turn on auto-update: open `/plugin`, go to Marketplaces, select `featiq`, and turn it on.
 
 For Codex, refresh the marketplace, then open `/plugins` and update `ctx-loop`. See the [Codex plugin docs](https://developers.openai.com/codex/plugins/build).
 
