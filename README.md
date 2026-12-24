@@ -11,9 +11,15 @@
 
 </div>
 
-This repository is the `featiq` plugin marketplace for the `ctx-loop` plugin for Claude Code and Codex. FeatIQ Context Engine is a free local fact store and context loop for developers who want AI agents on short, source-quoted facts they verify and group for today's task instead of cold-start guesses or stale project notes. It runs on your machine with no account. Learn more at [featiq.dev](https://featiq.dev) or jump to [Install](#install).
+FeatIQ Context Engine is a free local agent context engine and plugin for Claude Code and Codex that runs on your machine with no account. It keeps your agent on short, source-quoted facts you verify in the browser, with re-check dates and warmed sets for today's task. Learn more at [featiq.dev](https://featiq.dev) or jump to [Install](#install).
 
 ## Install
+
+Names used in this repository:
+
+- FeatIQ (FeatIQ Context Engine): the product.
+- `featiq`: the plugin marketplace this repository hosts.
+- `ctx-loop`: the FeatIQ plugin.
 
 ### Claude Code
 
@@ -24,6 +30,8 @@ Inside Claude Code, add the marketplace and install the plugin, then restart you
 /plugin install ctx-loop@featiq
 ```
 
+To check that the install worked, run `claude plugin list` from your terminal; it should list `ctx-loop@featiq` as enabled.
+
 ### Codex
 
 Add the marketplace from your terminal:
@@ -32,7 +40,7 @@ Add the marketplace from your terminal:
 codex plugin marketplace add featiq/featiq-plugins
 ```
 
-Restart Codex, run `/plugins` to install `ctx-loop`, and trust the `SessionStart` hook in `/hooks`. The hook copies the launcher to `~/.ctx-loop/codex/ctx-loop`, which the Codex MCP config runs.
+Open `/plugins` in Codex, install `ctx-loop`, restart Codex into a new session, then review and trust the `SessionStart` hook in `/hooks`. The hook copies the launcher to `~/.ctx-loop/codex/ctx-loop`, which the Codex MCP config runs. To check that the install worked, open `/plugins` and confirm `ctx-loop` shows as installed.
 
 If the MCP server does not connect, start one session so the hook runs, then register it directly:
 
@@ -40,13 +48,17 @@ If the MCP server does not connect, start one session so the hook runs, then reg
 codex mcp add ctx-loop -- ~/.ctx-loop/codex/ctx-loop serve
 ```
 
-### Terminal
+### Other agents (MCP without a FeatIQ plugin)
 
-To install the standalone `ctx-loop` binary without a plugin:
+Use this route only for agents that can run an MCP server but have no FeatIQ plugin. If you use Claude Code or Codex, use the plugin install above instead.
+
+Install the standalone `ctx-loop` binary:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/featiq/featiq-plugins/main/install.sh | sh
 ```
+
+To connect it, add an MCP server named `ctx-loop` in your agent's own settings with command `~/.ctx-loop/bin/ctx-loop` and argument `serve`. Write the full path to the binary if your agent does not expand `~`. This route includes no skills and no session hook.
 
 ## Upgrading
 
