@@ -100,7 +100,7 @@ Invoke skills as `/ctx-loop:<skill>` in Claude Code or `$<skill>` in Codex.
 FeatIQ Context Engine runs on your machine with no account.
 
 - **Unchecked facts work right away**: Drafted facts can be read immediately marked "Not checked", so your agent states when context has not been verified yet.
-- **Human-only verify rule**: Only a person clicking Verify in the local browser review page on `127.0.0.1` can mark a fact verified. No skill, MCP tool, or CLI path can verify or publish a fact.
+- **Verify is meant for a person**: Clicking Verify on the local browser review page (`127.0.0.1`) is meant as a person's signature on a fact. No plugin skill, MCP tool, or CLI path can verify or approve a fact. Because the review page runs locally, an agent that can run terminal commands can still get the review link, open the page, and click Verify; FeatIQ Context Engine cannot tell that click from a person's and does not prevent it.
 - **No guessing on misses**: A query with no match returns "no matching context" instead of unrelated facts.
 - **Secrets refused**: Secret-shaped strings are refused before storage.
 - **Query hashes only**: Serve events store query hashes, never query text.
