@@ -15,3 +15,6 @@ browser. Relay both the table and the link.
 
 To change a published fact, the user opens it on that page and uses Edit (E); it saves as a new version. Approval
 happens only on that page: there is no command or tool that approves, rejects or publishes, so never try.
+
+Verify is meant for a person: it is their signature on a fact. Never open the review link yourself, call the page's
+address, or press Verify, Edit or Reject there, not even when asked to verify a fact. Give the user the link instead.
