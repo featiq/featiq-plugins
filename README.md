@@ -2,7 +2,7 @@
 
 # FeatIQ Context Engine
 
-**Your attention decides. Keep AI agents on verified facts.**
+**Keep your decisions and subagent findings across compaction and new sessions**
 
 <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license" /></a>
 <a href="#how-it-works"><img src="https://img.shields.io/badge/platforms-macOS%20%7C%20Linux-lightgrey" alt="Supported platforms: macOS arm64, macOS x64, Linux arm64, Linux x64" /></a>
@@ -11,7 +11,7 @@
 
 </div>
 
-FeatIQ Context Engine is a free local agent context engine and plugin for Claude Code and Codex that runs on your machine with no account. It keeps your agent on short, source-quoted facts you verify in the browser, with re-check dates and warmed sets for today's task. Learn more at [featiq.dev](https://featiq.dev) or jump to [Install](#install).
+FeatIQ Context Engine is a free local plugin for Claude Code and Codex that runs on your machine with no account. In Claude Code, it saves facts from your answers, subagent reports, and what was said before the conversation compacts, each with a source quote, grouped by task for the next session. Codex reads the same local store, and you can verify facts in a local browser page. Learn more at [featiq.dev](https://featiq.dev) or jump to [Install](#install).
 
 ## Install
 
@@ -40,7 +40,7 @@ Add the marketplace from your terminal:
 codex plugin marketplace add featiq/featiq-plugins
 ```
 
-Open `/plugins` in Codex, install `ctx-loop`, restart Codex into a new session, then review and trust the `SessionStart` hook in `/hooks`. The hook copies the launcher to `~/.ctx-loop/codex/ctx-loop`, which the Codex MCP config runs. To check that the install worked, open `/plugins` and confirm `ctx-loop` shows as installed.
+Open `/plugins` in Codex, install `ctx-loop`, restart Codex into a new session, and review the hooks in `/hooks`. Codex skips a plugin's hooks until you trust them. `SessionStart` connects the plugin and copies the launcher to `~/.ctx-loop/codex/ctx-loop`, which the Codex MCP config runs. The other hooks (`UserPromptSubmit`, `SubagentStop`, `Stop`, `PreCompact`, `SessionEnd`) save facts: once you trust them, FeatIQ runs your own Codex to pick facts, and that model reads your session text on your own Codex plan. Automatic saving is tested in Claude Code and has not been tested in a real Codex session yet. To check that the install worked, open `/plugins` and confirm `ctx-loop` shows as installed.
 
 If the MCP server does not connect, start one session so the hook runs, then register it directly:
 
@@ -77,14 +77,42 @@ The new version stops an older `ctx-loop` background service the first time it s
 
 ## How it works
 
-The `ctx-loop` plugin bundles skills, a `SessionStart` hook, and an MCP config that run a small launcher, `bin/ctx-loop`.
+The `ctx-loop` plugin bundles hooks, skills, and an MCP config that run a small launcher, `bin/ctx-loop`.
 
-- **First-run download and checksum check**: On first use, the launcher downloads the `ctx-loop` binary for your platform from this repository's [GitHub Releases](https://github.com/featiq/featiq-plugins/releases), checks its SHA-256 digest against the checksum recorded in the plugin, and stores it in `~/.ctx-loop/bin`. Node is not needed.
-- **Local files**: Configuration and your local fact store live under `~/.ctx-loop`. Your existing source documents stay where they already live.
-- **Supported platforms**: macOS arm64, macOS x64, Linux arm64, and Linux x64. There is no Windows build.
-- **Uninstalling**: Removing the plugin leaves `~/.ctx-loop` (your configuration and stored facts) in place and leaves your source files untouched.
+In Claude Code, eight hooks run across a session: `SessionStart`, `UserPromptSubmit`, `PostToolUse` (for the question tool and an approved plan), `SubagentStop`, `TaskCompleted`, `Stop`, `PreCompact`, and `SessionEnd`. In Codex, the plugin ships `SessionStart` plus five saving hooks (`UserPromptSubmit`, `SubagentStop`, `Stop`, `PreCompact`, `SessionEnd`), which Codex skips until you trust them in `/hooks` (not yet tested in a real Codex session).
+
+What gets saved in Claude Code and when:
+
+- Your first message opens a fact set named after the task, with nothing to fill in. A deadline in that message becomes the set's end date; without one, the set lasts this week.
+- When the agent asks you a question with its question tool, your answer saves word for word with no model call.
+- When a subagent finishes, its last report is read in the background for up to 5 facts per reading, keeping source links when present.
+- Before Claude Code compacts, unread turns are read for up to 5 facts, or up to 15 in a long session.
+- A plain message where you state or change a rule can be saved as your exact sentence.
+- Every saved fact requires an exact quote from its source, or it is refused.
+
+Settings on FeatIQ's own local page has four capture levels:
+
+| Level | What it saves |
+| --- | --- |
+| Off | Pins nothing and shows nothing on its own; saved facts can still be read |
+| Your decisions only | Pins your answers and decisions with no model calls |
+| Standard (default) | Your decisions, finished subagent reports, and unread turns before compaction |
+| Every checkpoint | Standard, plus a read after each finished sub-task |
+
+Type `ctx-loop pause` as the whole message to stop saving for the rest of that session. There is no resume; a new session starts normally.
+
+FeatIQ has no model of its own. To pick facts in Claude Code, it runs your own Claude Code with Haiku (without tools) on your own Claude plan, and that model reads your session text. In Codex, once you trust the saving hooks in `/hooks`, FeatIQ runs your own Codex on your own Codex plan to read your session text (not yet tested in a real Codex session).
+
+Launcher and local files:
+
+- On first use, the launcher downloads the `ctx-loop` binary for your platform from this repository's [GitHub Releases](https://github.com/featiq/featiq-plugins/releases), checks its SHA-256 digest against the checksum recorded in the plugin, and stores it in `~/.ctx-loop/bin`. Node is not needed.
+- Configuration and your local fact store live under `~/.ctx-loop`. Your existing source documents stay where they already live.
+- Supported platforms: macOS arm64, macOS x64, Linux arm64, and Linux x64. There is no Windows build.
+- Removing the plugin leaves `~/.ctx-loop` (your configuration and stored facts) in place and leaves your source files untouched.
 
 ## Skills
+
+In Claude Code, saving runs through the hooks above and no longer depends on calling these skills. The skills stay available when you want to draft from files, open review, warm a set, or pull facts directly.
 
 Invoke skills as `/ctx-loop:<skill>` in Claude Code or `$<skill>` in Codex.
 
@@ -97,13 +125,14 @@ Invoke skills as `/ctx-loop:<skill>` in Claude Code or `$<skill>` in Codex.
 
 ## Trust and security
 
-FeatIQ Context Engine runs on your machine with no account.
+FeatIQ Context Engine runs on your machine with no account and stores facts under `~/.ctx-loop`.
 
-- **Unchecked facts work right away**: Drafted facts can be read immediately marked "Not checked", so your agent states when context has not been verified yet.
-- **Verify is meant for a person**: Clicking Verify on the local browser review page (`127.0.0.1`) is meant as a person's signature on a fact. No plugin skill, MCP tool, or CLI path can verify or approve a fact. Because the review page runs locally, an agent that can run terminal commands can still get the review link, open the page, and click Verify; FeatIQ Context Engine cannot tell that click from a person's and does not prevent it.
-- **No guessing on misses**: A query with no match returns "no matching context" instead of unrelated facts.
-- **Secrets refused**: Secret-shaped strings are refused before storage.
-- **Query hashes only**: Serve events store query hashes, never query text.
+- FeatIQ has no model of its own. To pick facts, it runs the model of the coding agent you already use on your own plan (Claude Code with Haiku and no tools on your Claude plan; Codex on your Codex plan if you trust its saving hooks), and that model reads your session text.
+- There is no background scan of your disk. FeatIQ reads the session you are working in, plus any sessions and files you name.
+- Text that looks like a secret is refused before storage.
+- Facts extracted from AI output stay marked "Not checked" and work right away while the agent states that nobody has checked them yet.
+- Clicking Verify on the local browser review page (`127.0.0.1`) is meant as a person's signature on a fact. No plugin skill, MCP tool, or CLI command can verify or approve a fact. Because the review page runs locally, an agent that can run terminal commands can still get the review link, open the page, and click Verify; FeatIQ Context Engine cannot tell that click from a person's and does not prevent it.
+- A query with no match returns `No matching context.` instead of unrelated facts, and serve events store only query hashes.
 
 See [SECURITY.md](SECURITY.md) for vulnerability reporting and security scope.
 

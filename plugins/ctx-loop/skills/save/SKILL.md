@@ -23,6 +23,7 @@ nothing here can approve or publish. Run this only when the user asked for it; n
 
 4. Run `~/.ctx-loop/codex/ctx-loop submit --agent-draft <file...> --drafts <drafts-file>`.
 5. Relay the reply: counts, every `rejected:` line with its reason, the fact links and the one-time review link.
+   The link is for the user: Verify is their signature, so never open the page or verify a fact yourself.
    After a `VERBATIM:` rejection, correct and resubmit that candidate once; never resubmit persisted ones; drop
    `secrets:` rejections.
 
